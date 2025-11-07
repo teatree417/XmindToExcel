@@ -158,14 +158,15 @@ class XMindParser:
                             expected_results = result_topic['title']
                             break
                     # 查找匹配的前置条件（第6层）
+                    print('111')
                     preconditions = ""
                     for precondition_topic in level_6_topics:
                         if len(precondition_topic['path']) >= 6:
                             preconditions = precondition_topic['title']
                             break
-                    # 用例名称
-                    print('aaa')
-                    case_name = f"level_2_topics[2] - {feature_name}"
+                    # 用例名称根据主模块名称和功能点名称组合
+                                       
+                    case_name = f"{module_name} - {feature_name}"
                     
                     # 构建测试用例
                     test_case = {
