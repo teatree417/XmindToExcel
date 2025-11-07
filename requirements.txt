@@ -1,0 +1,5 @@
+openpyxl>=3.0.0
+xmltodict>=0.13.0
+Flask>=2.0.0
+Werkzeug>=2.0.0
+xmindparser>=1.0.0
