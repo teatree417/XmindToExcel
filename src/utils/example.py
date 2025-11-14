@@ -4,8 +4,8 @@
 """
 
 import os
-from xmind_parser import XMindParser
-from excel_converter import ExcelConverter
+from models.xmind_parser import XMindParser
+from models.excel_converter import ExcelConverter
 
 def example():
     """使用示例"""

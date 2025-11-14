@@ -9,15 +9,18 @@ import uuid
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, send_file, flash
 from werkzeug.utils import secure_filename
-from xmind_parser import XMindParser
-from excel_converter import ExcelConverter
+from models.xmind_parser import XMindParser
+from models.excel_converter import ExcelConverter
+from models.testcase_converter import TestCaseConverter
 
-# 创建Flask应用
-app = Flask(__name__)
+# 创建Flask应用，指定模板和静态文件目录
+app = Flask(__name__, 
+            template_folder=os.path.join(os.path.dirname(__file__), '..', 'templates'), 
+            static_folder=os.path.join(os.path.dirname(__file__), '..', 'static'))
 app.secret_key = 'xmind-to-excel-secret-key'
 
 # 配置上传设置
-UPLOAD_FOLDER = 'uploads'
+UPLOAD_FOLDER = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'uploads')
 ALLOWED_EXTENSIONS = {'xmind'}
 MAX_FILE_SIZE = 16 * 1024 * 1024  # 16MB
 
@@ -39,7 +42,7 @@ def index():
 
 @app.route('/upload', methods=['POST'])
 def upload_file():
-    """处理文件上传并直接下载转换后的Excel文件"""
+    """处理文件上传并显示解析结果"""
     # 检查是否有文件被上传
     if 'file' not in request.files:
         flash('请选择要上传的文件', 'error')
@@ -71,25 +74,53 @@ def upload_file():
             f.write(file_content)
         
         # 解析XMind文件
-        from xmind_parser import XMindParser
+        from models.xmind_parser import XMindParser
         parser = XMindParser(temp_xmind_path)
-        test_cases = parser.get_test_cases()
         
-        # 在内存中创建Excel文件
-        converter = ExcelConverter()
-        excel_stream = converter.create_excel_in_memory(test_cases)
+        # 获取所有topic的嵌套列表结构
+        nested_topics = parser.get_all_topics_as_nested_list()
         
-        # 清理临时文件
+        # 获取所有topic的扁平列表结构（用于Excel转换）
+        flat_topics = parser.get_all_topics_as_flat_list()
+        
+        # 生成统计信息
+        stats = {
+            'total_topics': len(flat_topics),
+            'max_level': max(topic['level'] for topic in flat_topics) if flat_topics else 0,
+            'sheets_count': len(nested_topics),
+            'levels_count': len(set(topic['level'] for topic in flat_topics)) if flat_topics else 0,
+            'level_distribution': {}
+        }
+        
+        # 计算层级分布
+        for topic in flat_topics:
+            level = topic['level']
+            if level not in stats['level_distribution']:
+                stats['level_distribution'][level] = 0
+            stats['level_distribution'][level] += 1
+        
+        # 将topic对象转换为可序列化的字典（仅用于生成文件名）
+        flat_topics_dict = []
+        for topic in flat_topics:
+            flat_topics_dict.append({
+                'level': topic['level'],
+                'title': topic['title'],
+                'full_path': topic['full_path'],
+                'path': topic['path']
+            })
+        
+        # 在内存中创建测试用例Excel文件
+        testcase_converter = TestCaseConverter()
+        excel_buffer = testcase_converter.create_testcase_excel_in_memory(flat_topics)
+        
+        # 清理临时XMind文件
         os.remove(temp_xmind_path)
         
-        # 生成下载文件名
-        download_filename = original_filename.replace('.xmind', '.xlsx')
-        
-        # 直接返回文件下载
+        # 直接返回Excel文件下载
         return send_file(
-            excel_stream,
+            excel_buffer,
             as_attachment=True,
-            download_name=download_filename,
+            download_name=f"{flat_topics[0]['title'] if flat_topics else '测试用例'}_测试用例.xlsx",
             mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         )
         
@@ -101,29 +132,7 @@ def upload_file():
         flash(f'转换失败：{str(e)}', 'error')
         return redirect(url_for('index'))
 
-@app.route('/download/<file_id>')
-def download_file(file_id):
-    """下载转换后的Excel文件"""
-    try:
-        excel_path = os.path.join(app.config['UPLOAD_FOLDER'], f"{file_id}.xlsx")
-        
-        if not os.path.exists(excel_path):
-            flash('文件不存在或已过期', 'error')
-            return redirect(url_for('index'))
-        
-        # 生成下载文件名
-        download_filename = f"converted_{file_id}.xlsx"
-        
-        return send_file(
-            excel_path,
-            as_attachment=True,
-            download_name=download_filename,
-            mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        )
-        
-    except Exception as e:
-        flash(f'下载失败：{str(e)}', 'error')
-        return redirect(url_for('index'))
+
 
 @app.route('/cleanup')
 def cleanup():

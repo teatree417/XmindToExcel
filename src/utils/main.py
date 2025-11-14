@@ -7,8 +7,8 @@ XMind转Excel转换器
 import os
 import sys
 import argparse
-from xmind_parser import XMindParser
-from excel_converter import ExcelConverter
+from models.xmind_parser import XMindParser
+from models.excel_converter import ExcelConverter
 
 def main():
     """主函数"""

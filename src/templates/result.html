@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}解析结果 - XMind转Excel转换器{% endblock %}
+
+{% block content %}
+<div class="container">
+    <!-- 结果头部 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3 mb-1">XMind文件解析结果</h1>
+                    <p class="text-muted mb-0">文件: {{ filename }}</p>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-arrow-left me-2"></i>返回上传
+                    </a>
+                    <a href="{{ url_for('download_result', file_id=file_id) }}" class="btn btn-success">
+                        <i class="fas fa-download me-2"></i>下载Excel
+                    </a>
+                    <a href="{{ url_for('download_testcase', file_id=file_id) }}" class="btn btn-info">
+                        <i class="fas fa-file-excel me-2"></i>下载测试用例
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 统计信息 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-primary">{{ stats.total_topics }}</h3>
+                    <p class="text-muted mb-0">总Topic数</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-success">{{ stats.max_level }}</h3>
+                    <p class="text-muted mb-0">最大层级</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-info">{{ stats.sheets_count }}</h3>
+                    <p class="text-muted mb-0">Sheet数量</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center">
+                <div class="card-body">
+                    <h3 class="text-warning">{{ stats.levels_count }}</h3>
+                    <p class="text-muted mb-0">层级数量</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 层级分布 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-layer-group me-2"></i>
+                        层级分布统计
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>层级</th>
+                                    <th>Topic数量</th>
+                                    <th>占比</th>
+                                    <th>示例标题</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for level, count in stats.level_distribution.items() %}
+                                <tr>
+                                    <td><span class="badge bg-primary">Level {{ level }}</span></td>
+                                    <td>{{ count }}</td>
+                                    <td>
+                                        <div class="progress" style="height: 8px;">
+                                            <div class="progress-bar" style="width: {{ (count / stats.total_topics * 100)|round(1) }}%;"></div>
+                                        </div>
+                                        <small>{{ (count / stats.total_topics * 100)|round(1) }}%</small>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            {% for topic in topics if topic['level'] == level %}
+                                                {{ topic['title'][:30] }}{% if topic['title']|length > 30 %}...{% endif %}
+                                                {% if not loop.last %}, {% endif %}
+                                            {% endfor %}
+                                        </small>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Topic列表 -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-list me-2"></i>
+                        Topic列表 (显示前50个)
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover table-sm">
+                            <thead class="table-light">
+                                <tr>
+                                    <th width="60">层级</th>
+                                    <th>标题</th>
+                                    <th>完整路径</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for topic in topics[:50] %}
+                                <tr>
+                                    <td>
+                                        <span class="badge {% if topic['level'] == 0 %}bg-primary{% elif topic['level'] == 1 %}bg-success{% elif topic['level'] == 2 %}bg-info{% elif topic['level'] == 3 %}bg-warning{% else %}bg-secondary{% endif %}">
+                                            {{ topic['level'] }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <strong>{{ topic['title'] }}</strong>
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">{{ topic['full_path'] }}</small>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% if topics|length > 50 %}
+                    <div class="text-center mt-3">
+                        <small class="text-muted">仅显示前50个Topic，完整数据请下载Excel文件查看</small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 嵌套结构预览 -->
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-sitemap me-2"></i>
+                        嵌套结构预览
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="nested-structure">
+                        {% for sheet in nested_topics %}
+                        <div class="sheet-item mb-3">
+                            <h6 class="text-primary">
+                                <i class="fas fa-file-alt me-2"></i>
+                                Sheet: {{ sheet.sheet_title }}
+                            </h6>
+                            <div class="ms-3">
+                                {{ render_nested_topics(sheet.topics, 0) }}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% macro render_nested_topics(topic, depth) %}
+<div class="nested-item mb-1" style="margin-left: {{ depth * 20 }}px;">
+    <div class="d-flex align-items-center">
+        <span class="badge bg-secondary me-2">{{ topic['level'] }}</span>
+        <span class="topic-title">{{ topic['title'] }}</span>
+    </div>
+    {% if topic['children'] %}
+    <div class="children-container">
+        {% for child in topic['children'] %}
+            {{ render_nested_topics(child, depth + 1) }}
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endmacro %}
+
+{% block styles %}
+<style>
+.nested-item {
+    border-left: 2px solid #e9ecef;
+    padding-left: 10px;
+    margin-bottom: 5px;
+}
+
+.nested-item:last-child {
+    border-left: 2px solid transparent;
+}
+
+.topic-title {
+    font-size: 0.9rem;
+    color: #495057;
+}
+
+.children-container {
+    margin-top: 5px;
+}
+
+.progress {
+    background-color: #e9ecef;
+}
+
+.table th {
+    border-top: none;
+    font-weight: 600;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 自动隐藏消息提示
+setTimeout(function() {
+    const alerts = document.querySelectorAll('.alert');
+    alerts.forEach(alert => {
+        const bsAlert = new bootstrap.Alert(alert);
+        bsAlert.close();
+    });
+}, 5000);
+</script>
+{% endblock %}

@@ -123,7 +123,7 @@ copy_app_files() {
     # 获取当前脚本所在目录
     SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
     
-    # 复制所有必要文件
+    # 复制所有必要文件，包括src目录结构
     cp -r "$SCRIPT_DIR"/* /opt/xmind-to-excel/ 2>/dev/null || true
     
     # 删除不需要的文件
@@ -171,7 +171,7 @@ create_gunicorn_config() {
     
     cat > /opt/xmind-to-excel/gunicorn_config.py << 'EOF'
 # Gunicorn配置文件
-bind = "127.0.0.1:8000"
+bind = "0.0.0.0:8000"
 workers = 2
 worker_class = "sync"
 worker_connections = 1000
@@ -269,7 +269,7 @@ SUPERVISOR_EOF
     
     cat > $CONFIG_DIR/xmind-to-excel.conf << EOF
 [program:xmind-to-excel]
-command=$GUNICORN_CMD -c /opt/xmind-to-excel/gunicorn_config.py app:app
+command=$GUNICORN_CMD -c /opt/xmind-to-excel/gunicorn_config.py run:app
 directory=/opt/xmind-to-excel
 user=$USER
 autostart=true
@@ -485,7 +485,8 @@ start_services() {
         systemctl enable nginx
         log_info "Nginx服务已启动"
     else
-        log_info "未安装Nginx，应用将通过Gunicorn直接提供服务（端口8000）"
+        log_info "未安装Nginx，应用将通过Gunicorn直接提供服务（端口# 应该绑定到0.0.0.0而不是127.0.0.1
+bind = "0.0.0.0:8000"）"
     fi
     
     log_info "服务启动完成"
